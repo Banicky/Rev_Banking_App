@@ -6,11 +6,28 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
-import com.banking.app.DatabaseConnection;
+import com.banking.app.config.PostgresConnection;
 
 public class CustomerDAOImpl implements CustomerDAO {
+
+    // Helper method for mapping a record from customers db table 
+    // to a Customer object
+    private Customer mapToCustomer(ResultSet rs) throws SQLException {
+        Customer customer = new Customer();
+        customer.setCustomerId(rs.getObject("customer_id", UUID.class));
+        customer.setFirstName(rs.getString("first_name"));
+        customer.setLastName(rs.getString("last_name"));
+        customer.setEmail(rs.getString("email"));
+        customer.setPhoneNumber(rs.getString("phone"));
+        customer.setHashedPassword(rs.getString("password_hash"));
+        customer.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
+        customer.setUpdatedAt(rs.getObject("updated_at", LocalDateTime.class));
+        return customer;
+    }
+
 
     @Override 
     public Customer createCustomer(Customer customer) {
@@ -22,14 +39,14 @@ public class CustomerDAOImpl implements CustomerDAO {
 
         // Both the database connection and prepared statement leaves resources open
         // so enclosing them in try-with-resources accounts for that
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement prepStatement = conn.prepareStatement(sql)) {
-            prepStatement.setString(1, customer.getFirstName());
-            prepStatement.setString(2, customer.getLastName());
-            prepStatement.setString(3, customer.getEmail());
-            prepStatement.setString(4, customer.getPhoneNumber());
-            prepStatement.setString(5, customer.getHashedPassword());
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, customer.getFirstName());
+            ps.setString(2, customer.getLastName());
+            ps.setString(3, customer.getEmail());
+            ps.setString(4, customer.getPhoneNumber());
+            ps.setString(5, customer.getHashedPassword());
 
-            ResultSet rs = prepStatement.executeQuery();
+            ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 customer.setCustomerId(rs.getObject("customer_id", UUID.class));
                 customer.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
@@ -41,6 +58,28 @@ public class CustomerDAOImpl implements CustomerDAO {
         }
 
         return customer;
+    }
+
+
+    @Override 
+    public Optional<Customer> getCustomerByEmail(String email) {
+        String sql = """
+            select * from customers
+            where email = ?
+        """;
+
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                return Optional.of(mapToCustomer(rs));
+            }
+
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+        }
+
+        return Optional.empty();
     }
 
 }
