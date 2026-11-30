@@ -35,7 +35,9 @@ public class CustomerService {
     )
     {   
 
-        if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phoneNumber.isBlank()) {
+        if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phoneNumber.isBlank()
+            || password.isBlank()
+        ) {
             throw new IllegalArgumentException("Fields cannot be blank");
         }
 

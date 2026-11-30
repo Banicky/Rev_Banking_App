@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.banking.app.config.PostgresConnection;
+import com.banking.app.customExceptions.DataAccessException;
 
 public class CustomerDAOImpl implements CustomerDAO {
 
@@ -54,7 +55,7 @@ public class CustomerDAOImpl implements CustomerDAO {
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            throw new DataAccessException("Couldn't register a new customer", e);
         }
 
         return customer;
@@ -76,7 +77,7 @@ public class CustomerDAOImpl implements CustomerDAO {
             }
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            throw new DataAccessException("Failed to get user record by email", e);
         }
 
         return Optional.empty();
@@ -97,14 +98,15 @@ public class CustomerDAOImpl implements CustomerDAO {
         try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, newVal);
             ps.setObject(2, id);
-            int rs = ps.executeUpdate();
+
+            // true if we updated non-zero rows, false otherwise
+            int result = ps.executeUpdate();
+            return result > 0;  
 
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+            throw new DataAccessException("Unable to update customer info", e);
         }
 
-        return true;
     }
 
 }
