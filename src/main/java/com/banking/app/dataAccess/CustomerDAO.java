@@ -12,7 +12,7 @@ public interface CustomerDAO {
 
     // Optional<Customer> getCustomerById(UUID id);
 
-    // boolean update(Customer customer);
+    boolean update(UUID id, String columnName, String newVal);
 
     // boolean updatePassword(UUID id, String hashedPassword);
 }

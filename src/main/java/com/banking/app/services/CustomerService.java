@@ -5,6 +5,7 @@ import com.banking.app.models.Customer;
 import com.banking.app.PasswordHasher;
 import com.banking.app.customExceptions.DuplicateEmailException;
 import java.util.Optional;
+import java.util.UUID;
 
 // Handles the input validation, trimming, email existence checking,
 // password hashing etc..
@@ -16,6 +17,14 @@ public class CustomerService {
     public CustomerService(CustomerDAO customerDao) {
         this.customerDao = customerDao;
     }
+
+    // Helper method to check if a user input field has any leading / trailing whitespace
+    private boolean strippedField(String field) {
+        if (field.equals(field.strip())) {
+            return true;
+        }
+        return false;
+    }
     
     public Customer register(
         String firstName,
@@ -26,15 +35,15 @@ public class CustomerService {
     )
     {   
 
-        firstName = firstName.trim();
-        lastName = lastName.trim();
-        email = email.trim();
-        phoneNumber = phoneNumber.trim();
-
         if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phoneNumber.isBlank()) {
             throw new IllegalArgumentException("Fields cannot be blank");
         }
 
+        if (!strippedField(firstName) || !strippedField(lastName) || !strippedField(email)
+            || !strippedField(phoneNumber) || !strippedField(password)
+        ) {
+            throw new IllegalArgumentException("Fields cannot have leading or trailing whitespaces");
+        }
 
         // customerId, createdAt, and updatedAt will be handled
         // by postgresql so we don't need to include them here
@@ -69,8 +78,33 @@ public class CustomerService {
                 return optCustomer;
             }
         }
-        
         return Optional.empty();
+    }
+    
+
+    public boolean updateGeneralInfo(Customer customer, String columnName, String newVal) {
+        UUID id = customer.getCustomerId();
+
+        if (newVal.isBlank()) {
+            throw new IllegalArgumentException("Fields cannot be blank");
+        }
+
+        if (!strippedField(newVal)) {
+            throw new IllegalArgumentException("Fields cannot have leading or trailing whitespaces");
+        }
+
+        if (columnName.equals("email")) {
+            if (customerDao.getCustomerByEmail(newVal).isPresent()) {
+                throw new DuplicateEmailException(newVal);
+            }
+        }
+
+        if (columnName.equals("password_hash")) {
+            newVal = PasswordHasher.hash(newVal);
+        }
+
+        boolean updateResults = customerDao.update(id, columnName, newVal);
+        return updateResults;
     }
 
 }

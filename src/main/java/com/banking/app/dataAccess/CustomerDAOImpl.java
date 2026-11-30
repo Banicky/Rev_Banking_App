@@ -82,4 +82,29 @@ public class CustomerDAOImpl implements CustomerDAO {
         return Optional.empty();
     }
 
+
+    @Override 
+    public boolean update(UUID id, String columnName, String newVal) {
+        String sql = String.format(
+            """
+            update customers 
+            set %s = ?
+            where customer_id = ?
+            """,
+            columnName
+        );
+
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newVal);
+            ps.setObject(2, id);
+            int rs = ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+
+        return true;
+    }
+
 }
