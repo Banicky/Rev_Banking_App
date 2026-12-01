@@ -2,18 +2,28 @@ package com.banking.app.presentations;
 
 import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.customExceptions.DuplicateEmailException;
+import com.banking.app.customExceptions.RestrictedAccessException;
+import com.banking.app.models.AccountType;
 import com.banking.app.models.Customer;
+import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
+import com.banking.app.models.BankAccount;
+
+import java.lang.reflect.Array;
+import java.math.BigInteger;
+import java.util.List;
 
 // Menu for a logged in customer
 public class CustomerMenu {
     private final Customer loggedInUser;
     private final CustomerService customerService;
+    private final BankAccountService accountService;
     private final ConsoleInput input;
 
-    public CustomerMenu(Customer loggedInUser, CustomerService customerService, ConsoleInput input) {
+    public CustomerMenu(Customer loggedInUser, CustomerService customerService, ConsoleInput input, BankAccountService accountService) {
         this.loggedInUser = loggedInUser;
         this.customerService = customerService;
+        this.accountService = accountService;
         this.input = input;
     }
 
@@ -24,18 +34,20 @@ public class CustomerMenu {
                 + "(1) Update Profile Information\n"
                 + "(2) Open Checking Account\n"
                 + "(3) Open Savings Account\n"
-                + "(4) View Checking Balance\n"
-                + "(5) View Savings Balance\n"
-                + "(6) Close an Account\n"
-                + "(7) Logout",
+                + "(4) View Accounts\n"
+                + "(5) Close Account\n"
+                + "(6) Logout",
                 1,
-                7
+                6
             );
 
             switch (choice) {
                 case 1 -> updateProfile();
-                case 2, 3, 4, 5, 6 -> System.out.println("Not implemented yet");
-                case 7 -> {
+                case 2 -> openCheckingAccount();
+                case 3 -> openSavingsAccount();
+                case 4 -> viewAllAccounts();
+                case 5 -> updateAccountStatus();
+                case 6 -> {
                     System.out.println("Logged out");
                     return;
                 }
@@ -43,7 +55,7 @@ public class CustomerMenu {
         }
     }
 
-    // Profile sub-menu: loops until the customer picks Back
+    // Update profile info sub-menu
     private void updateProfile() {
         while (true) {
             int choice = input.readChoice(
@@ -54,7 +66,8 @@ public class CustomerMenu {
                 + "(4) Update Phone Number\n"
                 + "(5) Update Password\n"
                 + "(6) <- Back",
-                1, 6
+                1,
+                6
             );
 
             try {
@@ -102,4 +115,64 @@ public class CustomerMenu {
             }
         }
     }
+
+
+    public void openCheckingAccount() {
+        try {
+            accountService.openAccount(loggedInUser, AccountType.CHECKING);
+            System.out.println("Checkings account created successfully!");
+
+        } catch (DataAccessException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+
+    public void openSavingsAccount() {
+        try {
+            accountService.openAccount(loggedInUser, AccountType.SAVINGS);
+            System.out.println("Savings account created successfully!");
+
+        } catch (DataAccessException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+
+    public void viewAllAccounts() {
+        System.out.println("");
+        System.out.println("Your Accounts");
+
+        // Prints in a very specific format to handle spacing
+        System.out.printf("%-11s %-10s %-12s %-8s%n", "Account #", "Type", "Balance", "Status");
+
+        try {
+            List<BankAccount> accountList = accountService.getAllAccounts(loggedInUser);
+            for (BankAccount acc : accountList) {
+                System.out.printf("%-11d %-10s $%-,11.2f %-8s%n",
+                acc.getAccountNumber(), acc.getAccountType(), acc.getBalance(), acc.getAccountStatus());
+            }
+
+        } catch (DataAccessException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    
+    public void updateAccountStatus() {
+        System.out.println("Enter account number that you want to close");
+        long userInputInt = input.readLineAsInt("Enter number: ");
+        try {
+            int result = accountService.closeAccount(userInputInt, loggedInUser);
+            if (result > 0) {
+                System.out.println("Account status successfully updated");
+            } else {
+                System.out.println("0 rows were updated");
+            }
+
+        } catch (DataAccessException | RestrictedAccessException e) {
+            System.out.println(e);
+        }
+    }
+
 }

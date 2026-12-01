@@ -32,4 +32,18 @@ public class ConsoleInput {
         System.out.print(prompt);
         return scanner.nextLine();
     }
+
+    public int readLineAsInt(String prompt) {
+        System.out.print(prompt);
+        
+        String userInput = scanner.nextLine();
+        int result = 0;
+        try {
+            int userInputInt = Integer.valueOf(userInput);
+            result = userInputInt;
+        } catch (NumberFormatException e) {
+            System.out.println("Input must be an integer");
+        }
+        return result;
+    }
 }

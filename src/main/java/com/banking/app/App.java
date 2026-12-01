@@ -6,9 +6,14 @@ import com.banking.app.config.MongoDBSchemaInitializer;
 import com.banking.app.config.PostgresConnection;
 
 import com.banking.app.dataAccess.CustomerDAOImpl;
+import com.banking.app.dataAccess.BankAccountDAO;
+import com.banking.app.dataAccess.BankAccountDAOImpl;
 import com.banking.app.dataAccess.CustomerDAO;
 import com.banking.app.presentations.*;
+import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
+
+import io.github.cdimascio.dotenv.Dotenv;
 
 
 public class App 
@@ -18,9 +23,22 @@ public class App
 
         CustomerDAO customerDao = new CustomerDAOImpl();
         CustomerService customerService = new CustomerService(customerDao);
-        Presentation presentation = new Presentation(customerService);
+
+        BankAccountDAO accountDao = new BankAccountDAOImpl();
+        BankAccountService accountService = new BankAccountService(accountDao);
+
+        Presentation presentation = new Presentation(customerService, accountService);
+
+        // Test with auto-login
+        Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+        String devEmail = dotenv.get("DEV_LOGIN_EMAIL");
+        String devPass = dotenv.get("DEV_LOGIN_PASSWORD");
+        if (devEmail != null & devPass != null) {
+            presentation.devLogin(devEmail, devPass);
+        }
         
         presentation.start();
+
 
         // System.out.println("Starting Banking Application...");
         // try {

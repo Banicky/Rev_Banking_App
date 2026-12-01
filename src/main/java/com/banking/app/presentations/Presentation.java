@@ -1,6 +1,8 @@
 package com.banking.app.presentations;
 
 import java.util.Optional;
+
+import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
 import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.customExceptions.DuplicateEmailException;
@@ -20,9 +22,21 @@ public class Presentation {
 
     private final ConsoleInput input = new ConsoleInput();
     private CustomerService customerService;
+    private BankAccountService accountService;
 
-    public Presentation(CustomerService customerService) {
+    public Presentation(CustomerService customerService, BankAccountService accountService) {
         this.customerService = customerService;
+        this.accountService = accountService;
+    }
+
+    
+    public void devLogin(String email, String password) {
+        Optional<Customer> userRecord = customerService.login(email, password);
+        if (userRecord.isPresent()) {
+            new CustomerMenu(userRecord.get(), customerService, input, accountService).run();
+        } else {
+            System.out.println("Dev login failed");
+        }
     }
 
 
@@ -59,7 +73,10 @@ public class Presentation {
         Optional<Customer> userRecord = customerService.login(email, password);
         if (userRecord.isPresent()) {
             System.out.println("Customer Login Successful!");
-            new CustomerMenu(userRecord.get(), customerService, input).run();
+
+            // Immediately switch to Customer menu when logged in and pass
+            // in some shared variables
+            new CustomerMenu(userRecord.get(), customerService, input, accountService).run();
         } else {
             System.out.println("Account credentials are incorrect or doesn't exist");
         }

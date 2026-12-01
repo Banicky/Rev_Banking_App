@@ -20,12 +20,12 @@ CREATE TABLE IF NOT EXISTS employees (
 );
 
 CREATE TYPE account_status AS ENUM ('ACTIVE', 'FROZEN', 'CLOSED');
-CREATE TYPE account_type AS ENUM ('ChECKING', 'SAVINGS');
+CREATE TYPE account_type AS ENUM ('CHECKING', 'SAVINGS');
 
 CREATE TABLE IF NOT EXISTS accounts (
   account_id UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
   customer_id UUID NOT NULL,
-  account_number VARCHAR(255) NOT NULL UNIQUE,
+  account_number BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 1000) UNIQUE,
   acc_type account_type NOT NULL,
   balance NUMERIC(19,2) NOT NULL DEFAULT 0.00,
   account_status account_status NOT NULL DEFAULT 'ACTIVE',
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   closed_at TIMESTAMP,
   CONSTRAINT fk_account_customer
-    FOREIGN KEY (customer_id) 
+    FOREIGN KEY (customer_id)
     REFERENCES customers(customer_id),
 
   CONSTRAINT fk_account_employee
@@ -45,16 +45,16 @@ CREATE TABLE IF NOT EXISTS accounts (
     CHECK (acc_type IN ('CHECKING', 'SAVINGS')),
 
   CONSTRAINT chk_account_status
-    CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')),
+    CHECK (account_status IN ('ACTIVE', 'FROZEN', 'CLOSED')),
 
   CONSTRAINT chk_account_balance
     CHECK (balance >= 0),
 
   CONSTRAINT chk_closed_at
     CHECK (
-      (status = 'CLOSED' AND closed_at IS NOT NULL)
+      (account_status = 'CLOSED' AND closed_at IS NOT NULL)
       OR
-      (status <> 'CLOSED' AND closed_at IS NULL)
+      (account_status <> 'CLOSED' AND closed_at IS NULL)
     )
 );
 
@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS transactions (
   transaction_id UUID NOT NULL PRIMARY KEY,
   transaction_type VARCHAR(25) NOT NULL,
   amount NUMERIC(19,2) NOT NULL,
-  src_account_id UUID NOT NULL,
-  dest_account_id UUID NOT NULL,
+  src_account_id UUID,
+  dest_account_id UUID,
   initiated_by_customer_id UUID,
   initiated_by_employee_id UUID,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -104,19 +104,38 @@ CREATE TABLE IF NOT EXISTS transactions (
 
   CONSTRAINT chk_transaction_accounts
     CHECK (
-      src_account_id IS NOT NULL
-      OR dest_account_id IS NOT NULL
+      (transaction_type = 'DEPOSIT'
+        AND src_account_id IS NULL
+        AND dest_account_id IS NOT NULL)
+      OR
+      (transaction_type = 'WITHDRAWAL'
+        AND src_account_id IS NOT NULL
+        AND dest_account_id IS NULL)
+      OR
+      (transaction_type IN ('TRANSFER', 'WIRE_TRANSFER')
+        AND src_account_id IS NOT NULL
+        AND dest_account_id IS NOT NULL
+        AND src_account_id <> dest_account_id)
     )
 );
 
--- CREATE INDEX IF NOT EXISTS idx_accounts_customer
--- ON accounts(customer_id);
+-- updated_at trigger
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = CURRENT_TIMESTAMP;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
--- CREATE INDEX IF NOT EXISTS idx_transactions_source
--- ON transactions(src_account_id);
+DROP TRIGGER IF EXISTS trg_customers_updated_at ON customers;
+CREATE TRIGGER trg_customers_updated_at
+  BEFORE UPDATE ON customers
+  FOR EACH ROW
+  EXECUTE FUNCTION set_updated_at();
 
--- CREATE INDEX IF NOT EXISTS idx_transactions_destination
--- ON transactions(dest_account_id);
-
--- CREATE INDEX IF NOT EXISTS idx_transactions_created
--- ON transactions(created_at DESC);
+DROP TRIGGER IF EXISTS trg_accounts_updated_at ON accounts;
+CREATE TRIGGER trg_accounts_updated_at
+  BEFORE UPDATE ON accounts
+  FOR EACH ROW
+  EXECUTE FUNCTION set_updated_at();
