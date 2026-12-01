@@ -1,5 +1,6 @@
 package com.banking.app.presentations;
 
+import java.math.BigDecimal;
 import java.util.Scanner;
 
 // Shared console input helper used by every menu.
@@ -43,6 +44,20 @@ public class ConsoleInput {
             result = userInputInt;
         } catch (NumberFormatException e) {
             System.out.println("Input must be an integer");
+        }
+        return result;
+    }
+
+
+    public BigDecimal readLineAsBigDecimal(String prompt) {
+        System.out.print(prompt);
+        
+        String userInput = scanner.nextLine();
+        BigDecimal result = new BigDecimal(0);
+        try {
+            result = new BigDecimal(userInput);
+        } catch (NumberFormatException e) {
+            System.out.println("Input must be a valid number");
         }
         return result;
     }

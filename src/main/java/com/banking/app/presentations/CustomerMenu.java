@@ -10,6 +10,7 @@ import com.banking.app.services.CustomerService;
 import com.banking.app.models.BankAccount;
 
 import java.lang.reflect.Array;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
@@ -35,8 +36,10 @@ public class CustomerMenu {
                 + "(2) Open Checking Account\n"
                 + "(3) Open Savings Account\n"
                 + "(4) View Accounts\n"
-                + "(5) Close Account\n"
-                + "(6) Logout",
+                + "(5) Deposit\n"
+                + "(6) Withdraw\n"
+                + "(7) Close Account\n"
+                + "(8) Logout",
                 1,
                 6
             );
@@ -46,8 +49,10 @@ public class CustomerMenu {
                 case 2 -> openCheckingAccount();
                 case 3 -> openSavingsAccount();
                 case 4 -> viewAllAccounts();
-                case 5 -> updateAccountStatus();
-                case 6 -> {
+                case 5 -> depositMoney();
+                case 6 -> withdrawMoney();
+                case 7 -> updateAccountStatus();
+                case 8 -> {
                     System.out.println("Logged out");
                     return;
                 }
@@ -171,7 +176,41 @@ public class CustomerMenu {
             }
 
         } catch (DataAccessException | RestrictedAccessException e) {
-            System.out.println(e);
+            System.out.println(e.getMessage());
+        }
+    }
+
+
+    // Catching generic exception is not the best practice here
+    // but I'll keep it for now since there's so much potential exeptions!!!
+    public void depositMoney() {
+        this.viewAllAccounts();
+        System.out.println("Enter account number you want to deposit money into");
+        long userInputInt = input.readLineAsInt("Enter number: ");
+        BigDecimal userInputAmount = input.readLineAsBigDecimal("Enter amount: ");
+        
+        try {
+            BigDecimal newBalance = accountService.deposit(loggedInUser, userInputInt, userInputAmount);
+            System.out.printf("Deposited $%,.2f | New balance: $%,.2f%n", userInputAmount, newBalance);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+
+    public void withdrawMoney () {
+        this.viewAllAccounts();
+        System.out.println("Enter account number you want to withdraw money from");
+        long userInputInt = input.readLineAsInt("Enter number: ");
+        BigDecimal userInputAmount = input.readLineAsBigDecimal("Enter amount: ");
+
+        try {
+            BigDecimal amountWithdrawn = accountService.withdraw(loggedInUser, userInputInt, userInputAmount);
+            System.out.printf("Withdrew $%,.2f | New balance: $%,.2f%n", userInputAmount, amountWithdrawn);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
         }
     }
 

@@ -1,5 +1,6 @@
 package com.banking.app.dataAccess;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -122,6 +123,27 @@ public class BankAccountDAOImpl implements BankAccountDAO {
 
         } catch (SQLException e) {
             throw new DataAccessException("Unable to update account", e);
+        }
+
+        return rowsUpdated;
+    }
+
+
+    public int updateBalance(Connection conn, UUID accountId, BigDecimal newBalance) {
+        String sql = """
+            update accounts
+            set balance = ?
+            where account_id = ?
+        """;
+
+        int rowsUpdated = 0;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBigDecimal(1, newBalance);
+            ps.setObject(2, accountId);
+            rowsUpdated = ps.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to update balance", e);
         }
 
         return rowsUpdated;

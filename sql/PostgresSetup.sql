@@ -59,11 +59,13 @@ CREATE TABLE IF NOT EXISTS accounts (
 );
 
 CREATE TABLE IF NOT EXISTS transactions (
-  transaction_id UUID NOT NULL PRIMARY KEY,
+  transaction_id UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
   transaction_type VARCHAR(25) NOT NULL,
   amount NUMERIC(19,2) NOT NULL,
   src_account_id UUID,
   dest_account_id UUID,
+  src_balance_after NUMERIC(19,2),   
+  dest_balance_after NUMERIC(19,2),  
   initiated_by_customer_id UUID,
   initiated_by_employee_id UUID,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
