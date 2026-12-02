@@ -23,4 +23,8 @@ public interface BankAccountDAO {
     Transaction withdraw(Transaction t);
     
     void transfer(Transaction t);
+
+    Transaction wireTransfer(Transaction t);
+
+    int updateStatus(long accountNumber, AccountStatus newStatus, UUID employeeId);
 }

@@ -37,9 +37,9 @@ public class TransactionDAOImpl implements TransactionDAO {
     public Transaction insert(Connection conn, Transaction transaction) {
         String sql = """
             insert into transactions (transaction_type, amount, dest_account_id, dest_balance_after, initiated_by_customer_id,
-                src_account_id, src_balance_after)
+                src_account_id, src_balance_after, initiated_by_employee_id)
             values
-            (?, ?, ?, ?, ?, ?, ?)
+            (?, ?, ?, ?, ?, ?, ?, ?)
             returning *
         """;
 
@@ -52,6 +52,7 @@ public class TransactionDAOImpl implements TransactionDAO {
             ps.setObject(5, transaction.getInitiatedByCustomerId());
             ps.setObject(6, transaction.getSrcAccountId());
             ps.setBigDecimal(7, transaction.getSrcBalanceAfter());
+            ps.setObject(8, transaction.getInitiatedByEmployeeId());
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 result = mapToTransaction(rs);

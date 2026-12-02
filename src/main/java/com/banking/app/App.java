@@ -10,6 +10,8 @@ import com.banking.app.dataAccess.EmployeeDAO;
 import com.banking.app.dataAccess.EmployeeDaoImpl;
 import com.banking.app.dataAccess.TransactionDAO;
 import com.banking.app.dataAccess.TransactionDAOImpl;
+import com.banking.app.dataAccess.AccountNoteDAO;
+import com.banking.app.dataAccess.AccountNoteDAOImpl;
 import com.banking.app.dataAccess.BankAccountDAO;
 import com.banking.app.dataAccess.BankAccountDAOImpl;
 import com.banking.app.dataAccess.CustomerDAO;
@@ -34,8 +36,10 @@ public class App
         BankAccountDAO accountDao = new BankAccountDAOImpl();
         BankAccountService accountService = new BankAccountService(accountDao, transactionDao);
 
+        AccountNoteDAO noteDao = new AccountNoteDAOImpl();
+
         EmployeeDAO employeeDao = new EmployeeDaoImpl();
-        EmployeeService employeeService = new EmployeeService(employeeDao, customerDao, accountService);
+        EmployeeService employeeService = new EmployeeService(employeeDao, customerDao, accountService, noteDao);
 
         Presentation presentation = new Presentation(customerService, accountService, employeeService);
 
@@ -47,6 +51,8 @@ public class App
         //     presentation.devLogin(devEmail, devPass);
         // }
 
+        MongoDBSchemaInitializer.initialize();
+
         // Auto logs in as an existing employee for testing
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         String devEmail = dotenv.get("TEST_EMPLOYEE_EMAIL");
@@ -57,29 +63,7 @@ public class App
         
         presentation.start();
 
-
-        // System.out.println("Starting Banking Application...");
-        // try {
-
-        //     // test psql conn
-        //     try (Connection connection = PostgresConnection.getConnection()) {
-        //         System.out.println("Successfully connected to PostgreSQL!");
-        //     }
-
-        //     // test mongo
-        //     MongoDBConnection.getDatabase();
-        //     MongoDBSchemaInitializer.initialize();
-
-        //     System.out.println("Banking Application initialized successfully!");
-
-        // } catch (Exception e) {
-
-        //     System.err.println("Application startup failed: " + e.getMessage() );
-        //     e.printStackTrace();
-
-        // } finally {
-        //     MongoDBConnection.closeConnection();
-        // }
+        MongoDBConnection.closeConnection();
 
     }
 }

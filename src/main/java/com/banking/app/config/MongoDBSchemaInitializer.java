@@ -82,6 +82,10 @@ public class MongoDBSchemaInitializer {
                 Indexes.descending("created_at")
         );
 
+        database.getCollection(collectionName).createIndex(
+                Indexes.ascending("tags")
+        );
+
         System.out.println("Created collection: " + collectionName);
     }
 

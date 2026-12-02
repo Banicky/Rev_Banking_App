@@ -13,10 +13,13 @@ import java.sql.ResultSet;
 
 import com.banking.app.config.PostgresConnection;
 import com.banking.app.customExceptions.DataAccessException;
+import com.banking.app.customExceptions.InsufficientFundsException;
 import com.banking.app.models.AccountStatus;
 import com.banking.app.models.AccountType;
 import com.banking.app.models.BankAccount;
+import com.banking.app.models.Employee;
 import com.banking.app.models.Transaction;
+import com.banking.app.models.TransactionType;
 
 public class BankAccountDAOImpl implements BankAccountDAO {
 
@@ -195,7 +198,6 @@ public class BankAccountDAOImpl implements BankAccountDAO {
         }
     }
 
-
     // Helper method that straight up updates a bank account balance to the
     // new balance value provided
     private int updateBalance(Connection conn, UUID accountId, BigDecimal newBalance) {
@@ -218,4 +220,51 @@ public class BankAccountDAOImpl implements BankAccountDAO {
         return rowsUpdated;
     }
     
+
+    // Called by EmployeeMenu -> EmployeeService -> BankAccountService -> Here
+    public Transaction wireTransfer(Transaction t) {
+        try (Connection conn = PostgresConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                Transaction inserted = transactionDao.insert(conn, t);
+
+                if (updateBalance(conn, t.getSrcAccountId(), t.getSrcBalanceAfter()) == 0) {
+                    throw new DataAccessException("No rows were updated", null);
+                }
+                if (updateBalance(conn, t.getDestAccountId(), t.getDestBalanceAfter()) == 0) {
+                    throw new DataAccessException("No rows were updated", null);
+                }
+
+                conn.commit();
+                return inserted;
+
+            } catch (RuntimeException | SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to complete wire transfer", e);
+        }
+    }
+
+    // Called by EmployeeMenu -> EmployeeService -> BankAccountService -> Here
+    public int updateStatus(long accountNumber, AccountStatus newStatus, UUID employeeId) {
+        String sql = """
+            update accounts
+            set account_status = ?::account_status, status_changed_by_employee_id = ?, updated_at = current_timestamp
+            where account_number = ?
+        """;
+
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newStatus.name());
+            ps.setObject(2, employeeId);
+            ps.setLong(3, accountNumber);
+            return ps.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to update account status", e);
+        }
+    }
+
 }

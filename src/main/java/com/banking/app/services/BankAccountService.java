@@ -11,12 +11,14 @@ import com.banking.app.models.AccountStatus;
 import com.banking.app.models.AccountType;
 import com.banking.app.models.BankAccount;
 import com.banking.app.models.Customer;
+import com.banking.app.models.Employee;
 import com.banking.app.models.Transaction;
 import com.banking.app.models.TransactionType;
 
 import java.util.List;
 import java.util.Optional;
 
+import com.banking.app.customExceptions.AccountFrozenException;
 import com.banking.app.customExceptions.AccountNotActiveException;
 import com.banking.app.customExceptions.AccountNotFoundException;
 
@@ -86,8 +88,12 @@ public class BankAccountService {
             throw new RestrictedAccessException("You do not own this account", null);
         }
 
-        if (acc.getAccountStatus() != AccountStatus.ACTIVE) {
-            throw new AccountNotActiveException("Account is not active");
+        if (acc.getAccountStatus() == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException("Account is currently closed");
+        }
+
+        if (acc.getAccountStatus() == AccountStatus.FROZEN) {
+            throw new AccountFrozenException("Account is currently frozen, please contact the bank.");
         }
 
         return acc;
@@ -107,7 +113,7 @@ public class BankAccountService {
         return acc;
     }
 
-    // Helper method just for verifying an account is active
+    // Helper method just for verifying a single account is active
     private BankAccount getActiveAccount(long accountNumber) {
         Optional<BankAccount> account = accountDao.getAccountByNumber(accountNumber);
         if (account.isEmpty()) {
@@ -115,9 +121,14 @@ public class BankAccountService {
         }
         BankAccount acc = account.get();
     
-        if (acc.getAccountStatus() != AccountStatus.ACTIVE) {
-            throw new AccountNotActiveException("Account is not active");
+        if (acc.getAccountStatus() == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException("Account is currently closed");
         }
+
+        if (acc.getAccountStatus() == AccountStatus.FROZEN) {
+            throw new AccountFrozenException("Account is currently frozen, please contact the bank.");
+        }
+
         return acc;
     }
 
@@ -204,11 +215,80 @@ public class BankAccountService {
         accountDao.transfer(t);
     }
 
+    // Validates different accounts, amount, both ACTIVE (AccountFrozenException if FROZEN), funds.
+    // Returns the saved transaction so the caller can link a note to it.
+    public Transaction wireTransfer(Employee employee, long srcAccountNumber, long destAccountNumber, BigDecimal amount) {
+        if (srcAccountNumber == destAccountNumber) {
+            throw new IllegalArgumentException("Source and destination accounts must be different");
+        }
+        validateAmount(amount);
+
+        BankAccount src = getActiveAccount(srcAccountNumber);
+        BankAccount dest = getActiveAccount(destAccountNumber);
+
+        if (amount.compareTo(src.getBalance()) > 0) {
+            throw new InsufficientFundsException("Source account has insufficient funds");
+        }
+
+        Transaction t = new Transaction();
+        t.setTransactionType(TransactionType.WIRE_TRANSFER.name());
+        t.setAmount(amount);
+        t.setSrcAccountId(src.getAccountId());
+        t.setDestAccountId(dest.getAccountId());
+        t.setSrcBalanceAfter(src.getBalance().subtract(amount));
+        t.setDestBalanceAfter(dest.getBalance().add(amount));
+        t.setInitiatedByEmployeeId(employee.getEmployeeId());
+
+        return accountDao.wireTransfer(t);
+    }
+
+
+    public void freezeAccount(Employee employee, long accountNumber) {
+        Optional<BankAccount> potentialAccount = accountDao.getAccountByNumber(accountNumber);
+        if (potentialAccount.isEmpty()) {
+            throw new AccountNotFoundException("Account with that number doesn't exist", null);
+        }
+        BankAccount acc = potentialAccount.get();
+
+        if (acc.getAccountStatus() == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException("Can't freeze a closed account");
+        }
+        if (acc.getAccountStatus() == AccountStatus.FROZEN) {
+            throw new AccountNotActiveException("Account is already frozen");
+        }
+
+        int rows = accountDao.updateStatus(accountNumber, AccountStatus.FROZEN, employee.getEmployeeId());
+        if (rows == 0) {
+            throw new AccountNotFoundException("Account could not be frozen", null);
+        }
+    }
+
+
+    public void unfreezeAccount(Employee employee, long accountNumber) {
+        BankAccount acc = getAccountByNumber(accountNumber);
+
+        if (acc.getAccountStatus() != AccountStatus.FROZEN) {
+            throw new AccountNotActiveException("Only frozen accounts can be unfrozen");
+        }
+
+        int rows = accountDao.updateStatus(accountNumber, AccountStatus.ACTIVE, employee.getEmployeeId());
+        if (rows == 0) {
+            throw new AccountNotFoundException("Account could not be unfrozen", null);
+        }
+    }
+
+    // Lookup with no ownership check, for employee flows
+    public BankAccount getAccountByNumber(long accountNumber) {
+        return accountDao.getAccountByNumber(accountNumber)
+            .orElseThrow(() -> new AccountNotFoundException("Account with that number doesn't exist", null));
+    }
+
     // It's just here as a public method called by the Presentation layer
     public BankAccount getAccount(Customer customer, long accountNumber) {
         return getOwnedAccount(customer, accountNumber);
     }
 
+    
     public List<Transaction> getTransactionHistory(Customer customer, long accountNumber,
         TransactionType type, LocalDate fromDate, LocalDate toDate
     ) {

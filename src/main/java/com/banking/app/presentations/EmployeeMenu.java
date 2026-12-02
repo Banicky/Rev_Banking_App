@@ -5,8 +5,12 @@ import com.banking.app.models.Employee;
 import com.banking.app.models.Transaction;
 import com.banking.app.services.EmployeeService;
 
+import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.List;
+
+import com.banking.app.customExceptions.NoteSaveException;
 import com.banking.app.models.BankAccount;
 
 public class EmployeeMenu {
@@ -66,13 +70,16 @@ public class EmployeeMenu {
                     Phone: %s
                     (1) View Accounts
                     (2) View Account Transaction History
-                    (3) <- Back""",
+                    (3) Wire Transfer
+                    (4) Freeze Account
+                    (5) Unfreeze Account
+                    (6) <- Back""",
                     customer.getFirstName(),
                     customer.getEmail(),
                     customer.getPhoneNumber()
                 ),
                 1,
-                3
+                6
             );
 
             // Encompassing try catch so exceptions don't just end the loop
@@ -80,7 +87,10 @@ public class EmployeeMenu {
                 switch (choice) {
                     case 1 -> viewCustomerAccounts(customer);
                     case 2 -> viewAccountTransactions(customer);
-                    case 3 -> {
+                    case 3 -> wireTransfer(customer);
+                    case 4 -> freezeAccount(customer);
+                    case 5 -> unfreezeAccount(customer);
+                    case 6 -> {
                         return;
                     }
                 }
@@ -91,6 +101,8 @@ public class EmployeeMenu {
         }
     }
 
+    // Mainly used as QOL helper method to re-display all bank accounts
+    // for a customer
     private void viewCustomerAccounts(Customer customer) {
         List<BankAccount> result = employeeService.getCustomerAccounts(loggedInEmployee, customer);
 
@@ -110,6 +122,62 @@ public class EmployeeMenu {
         }
     }
 
+    // Prompt src/dest account, amount, required note, tags
+    private void wireTransfer(Customer customer) {
+        viewCustomerAccounts(customer);
+
+        long src = input.readLineAsInt("Enter source account number: ");
+        long dest = input.readLineAsInt("Enter destination account number: ");
+        BigDecimal amount = input.readLineAsBigDecimal("Enter amount: ");
+
+        String note = input.readLine("Enter note (required): ");
+        String tagsLine = input.readLine("Enter tags, comma separated (at least one): ");
+        List<String> tags = Arrays.asList(tagsLine.split(","));
+
+        try {
+            employeeService.wireTransfer(loggedInEmployee, src, dest, amount, note, tags);
+            System.out.printf("Wire transfer of $%,.2f from account#%d to account#%d completed%n", amount, src, dest);
+
+        } catch (NoteSaveException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    private void freezeAccount(Customer customer) {
+        viewCustomerAccounts(customer);
+
+        System.out.println("Enter the bank account number you want to freeze");
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+
+        try {
+            employeeService.freezeAccount(loggedInEmployee, accountNumber);
+            System.out.printf("Account#%d has been frozen%n", accountNumber);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    // US-25: prompt account number and required note. Add to customerMenu.
+    private void unfreezeAccount(Customer customer) {
+        viewCustomerAccounts(customer);
+
+        System.out.println("Enter the bank account number you want to unfreeze");
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+
+        String note = input.readLine("Enter note (required): ");
+        String tagsLine = input.readLine("Enter tags, comma separated (at least one): ");
+        List<String> tags = Arrays.asList(tagsLine.split(","));
+
+        try {
+            employeeService.unfreezeAccount(loggedInEmployee, accountNumber, note, tags);
+            System.out.printf("Account#%d has been unfrozen%n", accountNumber);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
     private void viewAccountTransactions(Customer customer) {
         viewCustomerAccounts(customer);
 
@@ -120,5 +188,4 @@ public class EmployeeMenu {
 
         TransactionPrinter.print(result, employeeService.getOneCustomerAccount(loggedInEmployee, customer, accountNumber).getAccountId());
     }
-
 }
