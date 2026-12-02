@@ -5,12 +5,17 @@ import com.banking.app.customExceptions.DuplicateEmailException;
 import com.banking.app.customExceptions.RestrictedAccessException;
 import com.banking.app.models.AccountType;
 import com.banking.app.models.Customer;
+import com.banking.app.models.Transaction;
+import com.banking.app.models.TransactionType;
 import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
 import com.banking.app.models.BankAccount;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.UUID;
 
 // Menu for a logged in customer
 public class CustomerMenu {
@@ -18,6 +23,8 @@ public class CustomerMenu {
     private final CustomerService customerService;
     private final BankAccountService accountService;
     private final ConsoleInput input;
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     public CustomerMenu(Customer loggedInUser, CustomerService customerService, ConsoleInput input, BankAccountService accountService) {
         this.loggedInUser = loggedInUser;
@@ -38,9 +45,10 @@ public class CustomerMenu {
                 + "(6) Withdraw\n"
                 + "(7) Close Account\n"
                 + "(8) Transfer Money\n"
-                + "(9) Logout",
+                + "(9) View Transaction History\n"
+                + "(10) Logout",
                 1,
-                9
+                10
             );
 
             switch (choice) {
@@ -52,7 +60,8 @@ public class CustomerMenu {
                 case 6 -> withdrawMoney();
                 case 7 -> updateAccountStatus();
                 case 8 -> transferMoney();
-                case 9 -> {
+                case 9 -> viewTransactions();
+                case 10 -> {
                     System.out.println("Logged out");
                     return;
                 }
@@ -229,6 +238,99 @@ public class CustomerMenu {
 
         } catch (Exception e) {
             System.out.println(e.getMessage());
+        }
+    }
+
+
+    private void printTransactions(List<Transaction> transactions, UUID accountId) {
+        System.out.printf("%-17s %-14s %-14s %-14s%n", "Date", "Type", "Amount", "Balance After");
+        
+        for (Transaction t : transactions) {
+                boolean outgoing = accountId.equals(t.getSrcAccountId());
+                BigDecimal balanceAfter = outgoing ? t.getSrcBalanceAfter() : t.getDestBalanceAfter();
+                String amount = (outgoing ? "-" : "+") + String.format("$%,.2f", t.getAmount());
+
+                System.out.printf("%-17s %-14s %-14s $%,-13.2f%n",
+                    t.getCreatedAt().format(DATE_FMT), t.getTransactionType(), amount, balanceAfter);
+            }
+    }
+
+
+    public void viewTransactions() {
+        while (true) {
+            int choice = input.readChoice(
+                """
+                How would you like to view your transaction history?
+                (1) View all
+                (2) View with filter on transaction type
+                (3) View with filter on date
+                (4) <- Back""",
+                1,
+                4
+            );
+
+            switch (choice) {
+                case 1 -> {
+                    try {   
+                        viewAllAccounts();
+                        System.out.println("Enter the account number you want to view transactions for");
+                        long accountNumber = input.readLineAsInt("Enter account number: ");
+                        List<Transaction> result = accountService.getTransactionHistory(loggedInUser, accountNumber, null, null, null);
+                        
+                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+
+                case 2 -> {
+                    try {
+                        viewAllAccounts();
+                        System.out.println("Enter the account number you want to view transactions for");
+                        long accountNumber = input.readLineAsInt("Enter account number: ");
+
+                        // Build the type menu from the enum so new types show up automatically
+                        TransactionType[] types = TransactionType.values();
+                        StringBuilder prompt = new StringBuilder("Select a transaction type");
+                        for (int i = 0; i < types.length; i++) {
+                            prompt.append("\n(").append(i + 1).append(") ").append(types[i].name());
+                        }
+                        int typeChoice = input.readChoice(prompt.toString(), 1, types.length);
+                        TransactionType selectedType = types[typeChoice - 1];
+
+                        List<Transaction> result = accountService.getTransactionHistory(
+                            loggedInUser, accountNumber, selectedType, null, null);
+
+                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+
+                case 3 -> {
+                    try {
+                        viewAllAccounts();
+                        System.out.println("Enter the account number you want to view transactions for");
+                        long accountNumber = input.readLineAsInt("Enter account number: ");
+
+                        System.out.println("Enter dates as yyyy-MM-dd. Leave blank for no limit.");
+                        LocalDate fromDate = input.readLineAsOptionalDate("From date: ");
+                        LocalDate toDate = input.readLineAsOptionalDate("To date: ");
+
+                        List<Transaction> result = accountService.getTransactionHistory(
+                            loggedInUser, accountNumber, null, fromDate, toDate);
+
+                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+
+                case 4 -> {return;}
+            }
         }
     }
 

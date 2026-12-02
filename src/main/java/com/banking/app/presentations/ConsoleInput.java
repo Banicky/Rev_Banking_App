@@ -1,6 +1,8 @@
 package com.banking.app.presentations;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Scanner;
 
 // Shared console input helper used by every menu.
@@ -60,5 +62,22 @@ public class ConsoleInput {
             System.out.println("Input must be a valid number");
         }
         return result;
+    }
+
+    
+    public LocalDate readLineAsOptionalDate(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String userInput = scanner.nextLine().strip();
+            if (userInput.isEmpty()) {
+                return null;
+            }
+
+            try {
+                return LocalDate.parse(userInput);
+            } catch (DateTimeParseException e) {
+                System.out.println("Date must be in yyyy-MM-dd format (e.g. 2026-12-01)");
+            }
+        }
     }
 }

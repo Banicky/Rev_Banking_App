@@ -1,6 +1,7 @@
 package com.banking.app.services;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import com.banking.app.customExceptions.InsufficientFundsException;
 import com.banking.app.customExceptions.RestrictedAccessException;
@@ -87,6 +88,20 @@ public class BankAccountService {
 
         if (acc.getAccountStatus() != AccountStatus.ACTIVE) {
             throw new AccountNotActiveException("Account is not active");
+        }
+
+        return acc;
+    }
+
+    private BankAccount getOwnedAccount(Customer customer, long accountNumber) {
+        Optional<BankAccount> account = accountDao.getAccountByNumber(accountNumber);
+        if (account.isEmpty()) {
+            throw new AccountNotFoundException("Account with that number doesn't exist", null);
+        }
+        BankAccount acc = account.get();
+
+        if (!acc.getCustomerId().equals(customer.getCustomerId())) {
+            throw new RestrictedAccessException("You do not own this account", null);
         }
 
         return acc;
@@ -189,4 +204,23 @@ public class BankAccountService {
         accountDao.transfer(t);
     }
 
+    // It's just here as a public method called by the Presentation layer
+    public BankAccount getAccount(Customer customer, long accountNumber) {
+        return getOwnedAccount(customer, accountNumber);
+    }
+
+    public List<Transaction> getTransactionHistory(Customer customer, long accountNumber,
+        TransactionType type, LocalDate fromDate, LocalDate toDate
+    ) {
+        BankAccount acc = getOwnedAccount(customer, accountNumber);
+
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("Start date can't be after end date");
+        }
+
+        if (type == null && fromDate == null && toDate == null) {
+            return transactionDao.getAllTransactions(acc.getAccountId());
+        }
+        return transactionDao.getFilteredTransactions(acc.getAccountId(), type, fromDate, toDate);
+    }
 }

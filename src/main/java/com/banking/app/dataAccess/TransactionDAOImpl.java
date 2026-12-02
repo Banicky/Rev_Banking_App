@@ -4,11 +4,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
+import com.banking.app.config.PostgresConnection;
 import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.models.Transaction;
+import com.banking.app.models.TransactionType;
 
 public class TransactionDAOImpl implements TransactionDAO {
 
@@ -57,6 +62,76 @@ public class TransactionDAOImpl implements TransactionDAO {
         }
 
         return result;
+    }
+
+
+    public List<Transaction> getAllTransactions(UUID accountId) {
+        String sql = """
+            select * from transactions
+            where src_account_id = ? or dest_account_id = ?
+            order by created_at
+        """;
+
+        List<Transaction> transactionsList = new ArrayList<>();
+
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setObject(1, accountId);
+            ps.setObject(2, accountId);
+            ResultSet rs = ps.executeQuery();
+
+            while (rs.next()) {
+                transactionsList.add(mapToTransaction(rs));
+            }
+
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to retrieve transaction history", e);
+        }
+
+        return transactionsList;
+    }
+
+
+    public List<Transaction> getFilteredTransactions(UUID accountId, TransactionType type, LocalDate fromDate, LocalDate toDate) {
+        StringBuilder sql = new StringBuilder("""
+            select * from transactions
+            where (src_account_id = ? or dest_account_id = ?)
+            """);
+        List<Object> params = new ArrayList<>();
+        params.add(accountId);
+        params.add(accountId);
+
+        if (type != null) {
+            sql.append(" and transaction_type = ?");
+            params.add(type.name());
+        }
+        if (fromDate != null) {
+            sql.append(" and created_at >= ?");
+            params.add(fromDate.atStartOfDay());
+        }
+        if (toDate != null) {
+            // Exclusive upper bound on the next day so the whole toDate is included
+            sql.append(" and created_at < ?");
+            params.add(toDate.plusDays(1).atStartOfDay());
+        }
+        sql.append(" order by created_at");
+
+        List<Transaction> transactionsList = new ArrayList<>();
+
+        try (Connection conn = PostgresConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            ResultSet rs = ps.executeQuery();
+
+            while (rs.next()) {
+                transactionsList.add(mapToTransaction(rs));
+            }
+
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to retrieve filtered transaction history", e);
+        }
+
+        return transactionsList;
     }
 
 }
