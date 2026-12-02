@@ -13,9 +13,7 @@ import com.banking.app.models.BankAccount;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.UUID;
 
 // Menu for a logged in customer
 public class CustomerMenu {
@@ -23,8 +21,6 @@ public class CustomerMenu {
     private final CustomerService customerService;
     private final BankAccountService accountService;
     private final ConsoleInput input;
-
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     public CustomerMenu(Customer loggedInUser, CustomerService customerService, ConsoleInput input, BankAccountService accountService) {
         this.loggedInUser = loggedInUser;
@@ -242,20 +238,6 @@ public class CustomerMenu {
     }
 
 
-    private void printTransactions(List<Transaction> transactions, UUID accountId) {
-        System.out.printf("%-17s %-14s %-14s %-14s%n", "Date", "Type", "Amount", "Balance After");
-        
-        for (Transaction t : transactions) {
-                boolean outgoing = accountId.equals(t.getSrcAccountId());
-                BigDecimal balanceAfter = outgoing ? t.getSrcBalanceAfter() : t.getDestBalanceAfter();
-                String amount = (outgoing ? "-" : "+") + String.format("$%,.2f", t.getAmount());
-
-                System.out.printf("%-17s %-14s %-14s $%,-13.2f%n",
-                    t.getCreatedAt().format(DATE_FMT), t.getTransactionType(), amount, balanceAfter);
-            }
-    }
-
-
     public void viewTransactions() {
         while (true) {
             int choice = input.readChoice(
@@ -277,7 +259,7 @@ public class CustomerMenu {
                         long accountNumber = input.readLineAsInt("Enter account number: ");
                         List<Transaction> result = accountService.getTransactionHistory(loggedInUser, accountNumber, null, null, null);
                         
-                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+                        TransactionPrinter.print(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
 
                     } catch (Exception e) {
                         System.out.println(e.getMessage());
@@ -302,7 +284,7 @@ public class CustomerMenu {
                         List<Transaction> result = accountService.getTransactionHistory(
                             loggedInUser, accountNumber, selectedType, null, null);
 
-                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+                        TransactionPrinter.print(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
 
                     } catch (Exception e) {
                         System.out.println(e.getMessage());
@@ -322,7 +304,7 @@ public class CustomerMenu {
                         List<Transaction> result = accountService.getTransactionHistory(
                             loggedInUser, accountNumber, null, fromDate, toDate);
 
-                        printTransactions(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
+                        TransactionPrinter.print(result, accountService.getAccount(loggedInUser, accountNumber).getAccountId());
 
                     } catch (Exception e) {
                         System.out.println(e.getMessage());

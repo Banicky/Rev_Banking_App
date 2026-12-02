@@ -4,9 +4,11 @@ import java.util.Optional;
 
 import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
+import com.banking.app.services.EmployeeService;
 import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.customExceptions.DuplicateEmailException;
 import com.banking.app.models.Customer;
+import com.banking.app.models.Employee;
 
 // The presentation layer manages all console-based interaction with the user.
 
@@ -23,10 +25,12 @@ public class Presentation {
     private final ConsoleInput input = new ConsoleInput();
     private CustomerService customerService;
     private BankAccountService accountService;
+    private EmployeeService employeeService;
 
-    public Presentation(CustomerService customerService, BankAccountService accountService) {
+    public Presentation(CustomerService customerService, BankAccountService accountService, EmployeeService employeeService) {
         this.customerService = customerService;
         this.accountService = accountService;
+        this.employeeService = employeeService;
     }
 
     
@@ -34,6 +38,15 @@ public class Presentation {
         Optional<Customer> userRecord = customerService.login(email, password);
         if (userRecord.isPresent()) {
             new CustomerMenu(userRecord.get(), customerService, input, accountService).run();
+        } else {
+            System.out.println("Dev login failed");
+        }
+    }
+
+    public void testEmployeeLogin(String email, String password) {
+        Optional<Employee> employeeRecord = employeeService.login(email, password);
+        if (employeeRecord.isPresent()) {
+            new EmployeeMenu(employeeRecord.get(), employeeService, input).run();
         } else {
             System.out.println("Dev login failed");
         }
@@ -56,7 +69,7 @@ public class Presentation {
             switch (choice) {
                 case 1 -> customerLogin();
                 case 2 -> customerRegistration();
-                case 3 -> System.out.println("Not implemented yet");  // Employee Login
+                case 3 -> employeeLogin();
                 case 4 -> {
                     return;
                 }
@@ -106,6 +119,27 @@ public class Presentation {
 
         } catch (Exception e) {
             System.out.println("General exception caught");
+        }
+    }
+
+
+    private void employeeLogin() {
+        String email = input.readLine("Enter Email: ");
+        String password = input.readLine("Enter Password: ");
+
+        try {
+            Optional<Employee> employeeRecord = employeeService.login(email, password);
+            if (employeeRecord.isPresent()) {
+                System.out.println("Employee Login Successful!");
+                // Run EmployeeMenu
+                new EmployeeMenu(employeeRecord.get(), employeeService, input).run();
+
+            } else {
+                System.out.println("Employee credentials are incorrect or doesn't exist");
+            }
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
         }
     }
 

@@ -6,6 +6,8 @@ import com.banking.app.config.MongoDBSchemaInitializer;
 import com.banking.app.config.PostgresConnection;
 
 import com.banking.app.dataAccess.CustomerDAOImpl;
+import com.banking.app.dataAccess.EmployeeDAO;
+import com.banking.app.dataAccess.EmployeeDaoImpl;
 import com.banking.app.dataAccess.TransactionDAO;
 import com.banking.app.dataAccess.TransactionDAOImpl;
 import com.banking.app.dataAccess.BankAccountDAO;
@@ -14,6 +16,7 @@ import com.banking.app.dataAccess.CustomerDAO;
 import com.banking.app.presentations.*;
 import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
+import com.banking.app.services.EmployeeService;
 
 import io.github.cdimascio.dotenv.Dotenv;
 
@@ -31,14 +34,25 @@ public class App
         BankAccountDAO accountDao = new BankAccountDAOImpl();
         BankAccountService accountService = new BankAccountService(accountDao, transactionDao);
 
-        Presentation presentation = new Presentation(customerService, accountService);
+        EmployeeDAO employeeDao = new EmployeeDaoImpl();
+        EmployeeService employeeService = new EmployeeService(employeeDao, customerDao, accountService);
 
-        // Test with auto-login
+        Presentation presentation = new Presentation(customerService, accountService, employeeService);
+
+        // Auto logs in as an existing customer for testing
+        // Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+        // String devEmail = dotenv.get("DEV_LOGIN_EMAIL");
+        // String devPass = dotenv.get("DEV_LOGIN_PASSWORD");
+        // if (devEmail != null & devPass != null) {
+        //     presentation.devLogin(devEmail, devPass);
+        // }
+
+        // Auto logs in as an existing employee for testing
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        String devEmail = dotenv.get("DEV_LOGIN_EMAIL");
-        String devPass = dotenv.get("DEV_LOGIN_PASSWORD");
+        String devEmail = dotenv.get("TEST_EMPLOYEE_EMAIL");
+        String devPass = dotenv.get("TEST_EMPLOYEE_PASSWORD");
         if (devEmail != null & devPass != null) {
-            presentation.devLogin(devEmail, devPass);
+            presentation.testEmployeeLogin(devEmail, devPass);
         }
         
         presentation.start();
