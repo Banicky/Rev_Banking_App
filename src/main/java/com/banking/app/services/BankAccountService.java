@@ -1,11 +1,7 @@
 package com.banking.app.services;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.SQLException;
 
-import com.banking.app.config.PostgresConnection;
-import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.customExceptions.InsufficientFundsException;
 import com.banking.app.customExceptions.RestrictedAccessException;
 import com.banking.app.dataAccess.BankAccountDAO;
@@ -78,7 +74,7 @@ public class BankAccountService {
 
 
     // Helper method for verifying account ownership and account status
-    private BankAccount getActiveAccount(Customer customer, long accountNumber) {
+    private BankAccount getOwnedActiveAccount(Customer customer, long accountNumber) {
         Optional<BankAccount> account = accountDao.getAccountByNumber(accountNumber);
         if (account.isEmpty()) {
             throw new AccountNotFoundException("Account with that number doesn't exist", null);
@@ -96,6 +92,20 @@ public class BankAccountService {
         return acc;
     }
 
+    // Helper method just for verifying an account is active
+    private BankAccount getActiveAccount(long accountNumber) {
+        Optional<BankAccount> account = accountDao.getAccountByNumber(accountNumber);
+        if (account.isEmpty()) {
+            throw new AccountNotFoundException("Account with that number doesn't exist", null);
+        }
+        BankAccount acc = account.get();
+    
+        if (acc.getAccountStatus() != AccountStatus.ACTIVE) {
+            throw new AccountNotActiveException("Account is not active");
+        }
+        return acc;
+    }
+
     // Helper method to ensure user provided a valid input for the amount field
     private void validateAmount(BigDecimal amount) {
         if (amount.compareTo(new BigDecimal(0)) <= 0) {
@@ -109,44 +119,25 @@ public class BankAccountService {
 
 
     public BigDecimal deposit(Customer customer, long accountNumber, BigDecimal amount) {
-        BankAccount acc = getActiveAccount(customer, accountNumber);
+        BankAccount acc = getOwnedActiveAccount(customer, accountNumber);
         validateAmount(amount);
 
-        try (Connection conn = PostgresConnection.getConnection()) {
-            conn.setAutoCommit(false);
+        BigDecimal newBalance = acc.getBalance().add(amount);
 
-            try {
-                BigDecimal newBalance = acc.getBalance().add(amount);
-                
-                Transaction t = new Transaction();
-                t.setTransactionType(TransactionType.DEPOSIT.name());
-                t.setAmount(amount);
-                t.setDestAccountId(acc.getAccountId());
-                t.setDestBalanceAfter(newBalance);
-                t.setInitiatedByCustomerId(customer.getCustomerId());
+        Transaction t = new Transaction();
+        t.setTransactionType(TransactionType.DEPOSIT.name());
+        t.setAmount(amount);
+        t.setDestAccountId(acc.getAccountId());
+        t.setDestBalanceAfter(newBalance);
+        t.setInitiatedByCustomerId(customer.getCustomerId());
 
-                Transaction transactionResult = transactionDao.insert(conn, t);
-                int balanceUpdateResult = accountDao.updateBalance(conn, acc.getAccountId(), newBalance);
-                if (balanceUpdateResult != 1) {
-                    throw new DataAccessException("No rows were updated", null);
-                }
-
-                conn.commit();
-                return newBalance;
-
-            } catch (RuntimeException e) {
-                conn.rollback();
-                throw e;
-            }
-
-        } catch (SQLException e) {
-            throw new DataAccessException("Deposit failed", e);
-        }
+        accountDao.deposit(t);
+        return newBalance;
     }
 
 
     public BigDecimal withdraw(Customer customer, long accountNumber, BigDecimal amount) {
-        BankAccount acc = getActiveAccount(customer, accountNumber);
+        BankAccount acc = getOwnedActiveAccount(customer, accountNumber);
         validateAmount(amount);
 
         // Amount requested to withdraw exceeds available balance
@@ -154,36 +145,48 @@ public class BankAccountService {
             throw new InsufficientFundsException("You cannot withdraw more than what you have in balance");
         }
 
-        try (Connection conn = PostgresConnection.getConnection()) {
-            conn.setAutoCommit(false);
+        BigDecimal newBalance = acc.getBalance().subtract(amount);
 
-            try {
-                BigDecimal newBalance = acc.getBalance().subtract(amount);
-                
-                Transaction t = new Transaction();
-                t.setTransactionType(TransactionType.WITHDRAWAL.name());
-                t.setAmount(amount);
-                t.setSrcAccountId(acc.getAccountId());
-                t.setSrcBalanceAfter(newBalance);
-                t.setInitiatedByCustomerId(customer.getCustomerId());
+        Transaction t = new Transaction();
+        t.setTransactionType(TransactionType.WITHDRAWAL.name());
+        t.setAmount(amount);
+        t.setSrcAccountId(acc.getAccountId());
+        t.setSrcBalanceAfter(newBalance);
+        t.setInitiatedByCustomerId(customer.getCustomerId());
 
-                Transaction transactionResult = transactionDao.insert(conn, t);
-                int balanceUpdateResult = accountDao.updateBalance(conn, acc.getAccountId(), newBalance);
-                if (balanceUpdateResult != 1) {
-                    throw new DataAccessException("No rows were updated", null);
-                }
+        accountDao.withdraw(t);
+        return newBalance;
+    }
 
-                conn.commit();
-                return newBalance;
 
-            } catch (RuntimeException e) {
-                conn.rollback();
-                throw e;
-            }
-
-        } catch (SQLException e) {
-            throw new DataAccessException("Withdrawal failed", e);
+    // Regardless of own account to own account transfer or one account to another transfer
+    // only the source account number needs to be checked in seems???
+    public void transfer(Customer customer, long srcAccountNumber, long destAccountNumber, BigDecimal amount) {
+        if (srcAccountNumber == destAccountNumber) {
+            throw new IllegalArgumentException("Source and destination accounts must be different");
         }
 
+        BankAccount srcAccount = getOwnedActiveAccount(customer, srcAccountNumber);
+        validateAmount(amount);
+        BankAccount destAccount = getActiveAccount(destAccountNumber);
+
+        if (amount.compareTo(srcAccount.getBalance()) > 0) {
+            throw new InsufficientFundsException("You cannot transfer more than what you have in balance");
+        }
+
+        BigDecimal srcNewBalance = srcAccount.getBalance().subtract(amount);
+        BigDecimal destNewBalance = destAccount.getBalance().add(amount);
+
+        Transaction t = new Transaction();
+        t.setTransactionType(TransactionType.TRANSFER.name());
+        t.setAmount(amount);
+        t.setSrcAccountId(srcAccount.getAccountId());
+        t.setDestAccountId(destAccount.getAccountId());
+        t.setSrcBalanceAfter(srcNewBalance);
+        t.setDestBalanceAfter(destNewBalance);
+        t.setInitiatedByCustomerId(customer.getCustomerId());
+
+        accountDao.transfer(t);
     }
+
 }

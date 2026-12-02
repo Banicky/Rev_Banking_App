@@ -16,8 +16,11 @@ import com.banking.app.customExceptions.DataAccessException;
 import com.banking.app.models.AccountStatus;
 import com.banking.app.models.AccountType;
 import com.banking.app.models.BankAccount;
+import com.banking.app.models.Transaction;
 
 public class BankAccountDAOImpl implements BankAccountDAO {
+
+    private final TransactionDAOImpl transactionDao = new TransactionDAOImpl();
 
     // Helper method for mapping a record from accounts db table to a BankAccount object
     private BankAccount mapToAccount(ResultSet rs) throws SQLException {
@@ -129,7 +132,73 @@ public class BankAccountDAOImpl implements BankAccountDAO {
     }
 
 
-    public int updateBalance(Connection conn, UUID accountId, BigDecimal newBalance) {
+    public Transaction deposit(Transaction t) {
+        return commitBalanceChange(t, t.getDestAccountId(), t.getDestBalanceAfter(), "Deposit failed");
+    }
+
+
+    public Transaction withdraw(Transaction t) {
+        return commitBalanceChange(t, t.getSrcAccountId(), t.getSrcBalanceAfter(), "Withdrawal failed");
+    }
+
+
+    // Helper method that inserts the transaction record and updates the account balance
+    // while ensuring atomic transactions
+    private Transaction commitBalanceChange(Transaction t, UUID accountId, BigDecimal newBalance, String errorMessage) {
+        try (Connection conn = PostgresConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                Transaction inserted = transactionDao.insert(conn, t);
+                if (updateBalance(conn, accountId, newBalance) == 0) {
+                    throw new DataAccessException("No rows were updated", null);
+                }
+
+                conn.commit();
+                return inserted;
+
+            } catch (RuntimeException | SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+
+        } catch (SQLException e) {
+            throw new DataAccessException(errorMessage, e);
+        }
+    }
+
+
+    public void transfer(Transaction t) {
+        try (Connection conn = PostgresConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                transactionDao.insert(conn, t);
+
+                if (updateBalance(conn, t.getSrcAccountId(), t.getSrcBalanceAfter()) == 0) {
+                    throw new DataAccessException("No rows were updated", null);
+                }
+
+                if (updateBalance(conn, t.getDestAccountId(), t.getDestBalanceAfter()) == 0) {
+                    throw new DataAccessException("No rows were updated", null);
+                }
+        
+                conn.commit();
+
+            } catch (RuntimeException | SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to transfer money", e);
+        }
+    }
+
+
+    // Helper method that straight up updates a bank account balance to the
+    // new balance value provided
+    private int updateBalance(Connection conn, UUID accountId, BigDecimal newBalance) {
         String sql = """
             update accounts
             set balance = ?

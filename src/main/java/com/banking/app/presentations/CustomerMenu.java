@@ -9,9 +9,7 @@ import com.banking.app.services.BankAccountService;
 import com.banking.app.services.CustomerService;
 import com.banking.app.models.BankAccount;
 
-import java.lang.reflect.Array;
 import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.util.List;
 
 // Menu for a logged in customer
@@ -39,9 +37,10 @@ public class CustomerMenu {
                 + "(5) Deposit\n"
                 + "(6) Withdraw\n"
                 + "(7) Close Account\n"
-                + "(8) Logout",
+                + "(8) Transfer Money\n"
+                + "(9) Logout",
                 1,
-                6
+                9
             );
 
             switch (choice) {
@@ -52,7 +51,8 @@ public class CustomerMenu {
                 case 5 -> depositMoney();
                 case 6 -> withdrawMoney();
                 case 7 -> updateAccountStatus();
-                case 8 -> {
+                case 8 -> transferMoney();
+                case 9 -> {
                     System.out.println("Logged out");
                     return;
                 }
@@ -208,6 +208,24 @@ public class CustomerMenu {
         try {
             BigDecimal amountWithdrawn = accountService.withdraw(loggedInUser, userInputInt, userInputAmount);
             System.out.printf("Withdrew $%,.2f | New balance: $%,.2f%n", userInputAmount, amountWithdrawn);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+
+    public void transferMoney() {
+        this.viewAllAccounts();
+        long srcAccountNumber = input.readLineAsInt("Enter source account number: ");
+        long destAccountNumber = input.readLineAsInt("Enter destination account number: ");
+        BigDecimal userInputAmount = input.readLineAsBigDecimal("Enter amount: ");
+
+        try {
+            accountService.transfer(loggedInUser, srcAccountNumber, destAccountNumber, userInputAmount);
+            System.out.printf("Transferred $%,.2f from account#%d to account#%d%n",
+                userInputAmount, srcAccountNumber, destAccountNumber
+            );
 
         } catch (Exception e) {
             System.out.println(e.getMessage());

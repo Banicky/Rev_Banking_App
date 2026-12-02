@@ -1,13 +1,12 @@
 package com.banking.app.dataAccess;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.banking.app.models.AccountStatus;
 import com.banking.app.models.BankAccount;
-import java.sql.Connection;
+import com.banking.app.models.Transaction;
 
 public interface BankAccountDAO {
     
@@ -19,7 +18,9 @@ public interface BankAccountDAO {
 
     int close(long accountNumber, AccountStatus newStatus);
 
-    // // US-10 to US-15: balance change inside a JDBC transaction
-    int updateBalance(Connection conn, UUID accountId, BigDecimal newBalance);
+    Transaction deposit(Transaction t);
+
+    Transaction withdraw(Transaction t);
     
+    void transfer(Transaction t);
 }
