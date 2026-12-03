@@ -17,6 +17,7 @@ import com.banking.app.models.TransactionType;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.banking.app.customExceptions.AccountFrozenException;
 import com.banking.app.customExceptions.AccountNotActiveException;
@@ -302,5 +303,9 @@ public class BankAccountService {
             return transactionDao.getAllTransactions(acc.getAccountId());
         }
         return transactionDao.getFilteredTransactions(acc.getAccountId(), type, fromDate, toDate);
+    }
+
+    public List<Transaction> getAllTransactions(UUID accountId)  {
+        return transactionDao.getAllTransactions(accountId);
     }
 }

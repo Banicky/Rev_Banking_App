@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.bson.conversions.Bson;
+
 import com.banking.app.PasswordHasher;
 import com.banking.app.customExceptions.AccountNotActiveException;
 import com.banking.app.customExceptions.DataAccessException;
@@ -102,7 +104,8 @@ public class EmployeeService {
     }
 
 
-    // Helper method to trim, lowercase, spaces -> hyphens, drop duplicates, reject blanks, require at least one
+    // Helper method to trim, lowercase, spaces conver to hyphens, drop duplicates, reject blanks, require at least one
+    // LinkedHashSet used here to prevent duplicate tags as well
     private List<String> normalizeTags(List<String> tags) {
         if (tags == null || tags.isEmpty()) {
             throw new IllegalArgumentException("At least one tag is required");
@@ -182,6 +185,99 @@ public class EmployeeService {
         }
     }
 
+    // Inserts an AccountNote object with filled in data, into db
+    // Returns the same AccountNote object with an _id field filled it by MongoDB
+    public AccountNote addNote(Employee employee, long accountNumber, NoteCategory category,
+        String noteText, List<String> tags
+    ) {
+        requireEmployee(employee);
+        if (noteText == null || noteText.isBlank()) {
+            throw new IllegalArgumentException("Note must be provided");
+        }
+
+        if (category == null) {
+            throw new IllegalArgumentException("Invalid category");
+        }
+
+        tags = normalizeTags(tags);
+
+        BankAccount account = bankAccountService.getAccountByNumber(accountNumber);
+        AccountNote note = new AccountNote();
+        note.setAccountId(account.getAccountId());
+        note.setAuthorEmployeeId(employee.getEmployeeId());
+        note.setCategory(category);
+        note.setNoteText(noteText.strip());
+        note.setCreatedAt(LocalDateTime.now());
+        note.setTags(tags);
+
+        return noteDao.insert(note);
+    }
+
+
+    public AccountNote flagSuspiciousActivity(Employee employee, long accountNumber,
+        String noteText, UUID relatedTransactionId
+    ) {
+        requireEmployee(employee);
+
+        if (noteText == null || noteText.isBlank()) {
+            throw new IllegalArgumentException("Note must be provided");
+        }
+
+
+        BankAccount account = bankAccountService.getAccountByNumber(accountNumber);
+
+        // If relatedTransactionId provided, check to make sure that transaction actually
+        // belongs to the account that's being flagged
+        boolean valid = false;
+        if (relatedTransactionId != null) {
+            List<Transaction> allTransactions = bankAccountService.getAllTransactions(account.getAccountId());
+            for (Transaction t : allTransactions) {
+                if (relatedTransactionId.equals(t.getTransactionId())) {
+                    valid = true;
+                }
+            }
+            if (valid == false) {
+                throw new IllegalArgumentException("Transaction does not belong to this account");
+            }
+        }
+
+        List<String> tags = List.of("suspicious-activity");
+        tags = normalizeTags(tags);
+
+        AccountNote note = new AccountNote();
+        note.setAccountId(account.getAccountId());
+        note.setAuthorEmployeeId(employee.getEmployeeId());
+        note.setCategory(NoteCategory.SUSPICIOUS_ACTIVITY);
+        note.setNoteText(noteText.strip());
+        note.setCreatedAt(LocalDateTime.now());
+        note.setTags(tags);
+        note.setRelatedTransactionId(relatedTransactionId);
+
+        return noteDao.insert(note);
+    }
+
+
+    public List<AccountNote> getAccountNotes(Employee employee, long accountNumber) {
+        requireEmployee(employee);
+        BankAccount account = bankAccountService.getAccountByNumber(accountNumber);
+        return noteDao.findByAccount(account.getAccountId());
+    }
+
+
+    public List<AccountNote> getFilteredAccountNotes(Employee employee, long accountNumber,
+        String tag, UUID authorEmployeeId, LocalDate fromDate, LocalDate toDate
+    ) {
+        requireEmployee(employee);
+
+        if (fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From-date cannot be after To-date");
+        }
+
+        BankAccount account = bankAccountService.getAccountByNumber(accountNumber);
+        return noteDao.findFiltered(account.getAccountId(), tag, authorEmployeeId, fromDate, toDate);
+    }
+
+    
     // Check if employee account is null or inactive
     private void requireEmployee(Employee employee) {
         if (employee == null || !employee.isActive()) {

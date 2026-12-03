@@ -28,4 +28,18 @@ public class TransactionPrinter {
             }
     }
 
+    // Employee menu should have option to see transaction ids so we method overload
+    public static void print(List<Transaction> transactions, UUID accountId, boolean showIds) {
+        System.out.printf("%-17s %-14s %-14s %-16s %-36s%n", "Date", "Type", "Amount", "Balance After", "Transaction_ID");
+
+        for (Transaction t : transactions) {
+                boolean outgoing = accountId.equals(t.getSrcAccountId());
+                BigDecimal balanceAfter = outgoing ? t.getSrcBalanceAfter() : t.getDestBalanceAfter();
+                String amount = (outgoing ? "-" : "+") + String.format("$%,.2f", t.getAmount());
+
+                System.out.printf("%-17s %-14s %-14s $%,-15.2f %s%n",
+                    t.getCreatedAt().format(DATE_FMT), t.getTransactionType(), amount, balanceAfter, t.getTransactionId());
+            }
+    }
+
 }

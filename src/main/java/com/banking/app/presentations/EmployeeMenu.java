@@ -2,15 +2,18 @@ package com.banking.app.presentations;
 
 import com.banking.app.models.Customer;
 import com.banking.app.models.Employee;
+import com.banking.app.models.NoteCategory;
 import com.banking.app.models.Transaction;
 import com.banking.app.services.EmployeeService;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.List;
 
 import com.banking.app.customExceptions.NoteSaveException;
+import com.banking.app.models.AccountNote;
 import com.banking.app.models.BankAccount;
 
 public class EmployeeMenu {
@@ -73,13 +76,16 @@ public class EmployeeMenu {
                     (3) Wire Transfer
                     (4) Freeze Account
                     (5) Unfreeze Account
-                    (6) <- Back""",
+                    (6) Add Note
+                    (7) View Account Notes
+                    (8) Flag Suspicious Bank Account
+                    (9) <- Back""",
                     customer.getFirstName(),
                     customer.getEmail(),
                     customer.getPhoneNumber()
                 ),
                 1,
-                6
+                9
             );
 
             // Encompassing try catch so exceptions don't just end the loop
@@ -90,7 +96,10 @@ public class EmployeeMenu {
                     case 3 -> wireTransfer(customer);
                     case 4 -> freezeAccount(customer);
                     case 5 -> unfreezeAccount(customer);
-                    case 6 -> {
+                    case 6 -> addNote(customer);
+                    case 7 -> viewAccountNotes(customer);
+                    case 8 -> flagSuspiciousActivity(customer);
+                    case 9 -> {
                         return;
                     }
                 }
@@ -158,7 +167,7 @@ public class EmployeeMenu {
         }
     }
 
-    // US-25: prompt account number and required note. Add to customerMenu.
+
     private void unfreezeAccount(Customer customer) {
         viewCustomerAccounts(customer);
 
@@ -178,6 +187,73 @@ public class EmployeeMenu {
         }
     }
 
+
+    // Prompt account number, category (from NoteCategory.java), note and tags
+    private void addNote(Customer customer) {
+        viewCustomerAccounts(customer);
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+
+        // Build the category menu from the enum 
+        NoteCategory[] categories = NoteCategory.values();
+        StringBuilder prompt = new StringBuilder("Select a note category");
+        for (int i = 0; i < categories.length; i++) {
+            prompt.append("\n(").append(i + 1).append(") ").append(categories[i].name());
+        }
+        
+        int categoryChoice = input.readChoice(prompt.toString(), 1, categories.length);
+        NoteCategory category = categories[categoryChoice - 1];
+
+        String noteText = input.readLine("Enter note (required): ");
+        String tagsLine = input.readLine("Enter tags, comma separated (at least one): ");
+        List<String> tags = Arrays.asList(tagsLine.split(","));
+
+        try {
+            employeeService.addNote(loggedInEmployee, accountNumber, category, noteText, tags);
+            System.out.printf("Note added to account#%d%n", accountNumber);
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    // Kinda like addNote() but is auto-filled to have suspicious-activity tag,
+    // SUSPICIOUS_ACTIVITY category, and can attach a transaction_id to it
+    private void flagSuspiciousActivity(Customer customer) {
+        viewCustomerAccounts(customer);
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+        String noteText = input.readLine("Enter note (required): ");
+        String optionalTransactionId = input.readLine("Enter transaction id (optional): ").strip();
+        UUID relatedTransactionId = null;
+        if (!optionalTransactionId.isBlank()) {
+            relatedTransactionId = UUID.fromString(optionalTransactionId);
+        }
+
+        try {
+            employeeService.flagSuspiciousActivity(loggedInEmployee, accountNumber, noteText, relatedTransactionId);
+            System.out.printf("Account#%d has been flagged for suspicious activity%n", accountNumber);
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    private void viewAccountNotes(Customer customer) {
+        viewCustomerAccounts(customer);
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+        List<AccountNote> allNotes = employeeService.getAccountNotes(loggedInEmployee, accountNumber);
+        NotePrinter.print(allNotes);
+    }
+
+    // viewAccountNotes but with filters on tag, author, and date ranges
+    private void viewFilteredAccountNotes(Customer customer) {
+        // viewAccountNotes(customer);
+        // long accountNumber = input.readLineAsInt("Enter account number: ");
+
+
+
+        // List<AccountNote> allNotes = employeeService.getFilteredAccountNotes(loggedInEmployee, accountNumber, null, null, null, null)
+    }
+
+    // Print the whole transaction history for a bank account
     private void viewAccountTransactions(Customer customer) {
         viewCustomerAccounts(customer);
 
@@ -186,6 +262,6 @@ public class EmployeeMenu {
             loggedInEmployee, customer, accountNumber, null, null, null
         );
 
-        TransactionPrinter.print(result, employeeService.getOneCustomerAccount(loggedInEmployee, customer, accountNumber).getAccountId());
+        TransactionPrinter.print(result, employeeService.getOneCustomerAccount(loggedInEmployee, customer, accountNumber).getAccountId(), true);
     }
 }
