@@ -1,0 +1,11 @@
+.env
+.env.*
+target/
+.idea/
+*.iml
+.vscode/
+
+application.properties
+.DS_Store
+
+specs.md
