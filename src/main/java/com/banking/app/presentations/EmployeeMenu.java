@@ -7,6 +7,7 @@ import com.banking.app.models.Transaction;
 import com.banking.app.services.EmployeeService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,14 +33,16 @@ public class EmployeeMenu {
             int choice = input.readChoice(
                 "Welcome " + loggedInEmployee.getFirstName() + " (Employee)\n"
                 + "(1) Search Customer\n"
-                + "(2) Logout",
+                + "(2) Search Notes\n"
+                + "(3) Logout",
                 1,
-                2
+                3
             );
 
             switch (choice) {
                 case 1 -> searchCustomer();
-                case 2 -> {
+                case 2 -> searchNotes();
+                case 3 -> {
                     System.out.println("Logged out");
                     return;
                 }
@@ -62,6 +65,19 @@ public class EmployeeMenu {
         }
     }
 
+    private void searchNotes() {
+        try {
+            String tagsLine = input.readLine("Enter tags, comma separated (optional): ");
+            List<String> tags = Arrays.asList(tagsLine.split(","));
+
+            List<AccountNote> allNotes = employeeService.getNotes(loggedInEmployee, tags);
+            NotePrinter.print(allNotes);   
+            
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
     // Sub-menu for the customer found by searchCustomer()
     private void customerMenu(Customer customer) {
         while (true) {
@@ -78,14 +94,15 @@ public class EmployeeMenu {
                     (5) Unfreeze Account
                     (6) Add Note
                     (7) View Account Notes
-                    (8) Flag Suspicious Bank Account
-                    (9) <- Back""",
+                    (8) View Account Notes with Filters
+                    (9) Flag Suspicious Bank Account
+                    (10) <- Back""",
                     customer.getFirstName(),
                     customer.getEmail(),
                     customer.getPhoneNumber()
                 ),
                 1,
-                9
+                10
             );
 
             // Encompassing try catch so exceptions don't just end the loop
@@ -98,8 +115,9 @@ public class EmployeeMenu {
                     case 5 -> unfreezeAccount(customer);
                     case 6 -> addNote(customer);
                     case 7 -> viewAccountNotes(customer);
-                    case 8 -> flagSuspiciousActivity(customer);
-                    case 9 -> {
+                    case 8 -> viewFilteredAccountNotes(customer);
+                    case 9 -> flagSuspiciousActivity(customer);
+                    case 10 -> {
                         return;
                     }
                 }
@@ -245,12 +263,22 @@ public class EmployeeMenu {
 
     // viewAccountNotes but with filters on tag, author, and date ranges
     private void viewFilteredAccountNotes(Customer customer) {
-        // viewAccountNotes(customer);
-        // long accountNumber = input.readLineAsInt("Enter account number: ");
+        viewCustomerAccounts(customer);
+        long accountNumber = input.readLineAsInt("Enter account number: ");
+        String tag = input.readLine("Enter tag to filter on (optional): ");
 
+        String authorEmployeeIdStr = input.readLine("Enter author employee id to filter on (optional): ").strip();
+        UUID authorEmployeeId = null;
+        if (!authorEmployeeIdStr.isBlank()) {
+            authorEmployeeId = UUID.fromString(authorEmployeeIdStr);
+        }
 
+        // readLineAsOptionalDate already handles the empty input case, converting to null
+        LocalDate fromDate = input.readLineAsOptionalDate("Enter 'from' date (optional): ");
+        LocalDate toDate = input.readLineAsOptionalDate("Enter 'to' date (optional): ");
 
-        // List<AccountNote> allNotes = employeeService.getFilteredAccountNotes(loggedInEmployee, accountNumber, null, null, null, null)
+        List<AccountNote> allNotes = employeeService.getFilteredAccountNotes(loggedInEmployee, accountNumber, tag, authorEmployeeId, fromDate, toDate);
+        NotePrinter.print(allNotes);
     }
 
     // Print the whole transaction history for a bank account

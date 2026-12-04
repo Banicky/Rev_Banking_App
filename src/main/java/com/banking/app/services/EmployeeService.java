@@ -269,12 +269,38 @@ public class EmployeeService {
     ) {
         requireEmployee(employee);
 
-        if (fromDate.isAfter(toDate)) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw new IllegalArgumentException("From-date cannot be after To-date");
+        }
+
+        // normalizeTag() already checks if it's null or blank but it
+        // throws an exception because previous methods require tags
+        // this feature doesn't require tag so we make an exception here
+        if (tag == null || tag.isBlank()) {
+            tag = null;
+        } else {
+            tag = normalizeTags(List.of(tag)).get(0);
         }
 
         BankAccount account = bankAccountService.getAccountByNumber(accountNumber);
         return noteDao.findFiltered(account.getAccountId(), tag, authorEmployeeId, fromDate, toDate);
+    }
+
+
+    // Used for searching notes across all customer accounts
+    // Supports tag filters as an option
+    public List<AccountNote> getNotes(Employee employee, List<String> tags) {
+        requireEmployee(employee);
+
+        List<String> nonBlankTags = new ArrayList<>();
+        for (String v : tags) {
+            if (!v.isBlank()) {
+                nonBlankTags.add(v);
+            }
+        }
+
+        tags = nonBlankTags.isEmpty() ? List.of() : normalizeTags(nonBlankTags);
+        return noteDao.findByTags(tags);
     }
 
     

@@ -15,6 +15,8 @@ import com.banking.app.models.AccountNote;
 import com.banking.app.models.NoteCategory;
 
 import java.util.ArrayList;
+
+import com.mongodb.client.FindIterable;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
@@ -121,4 +123,26 @@ public class AccountNoteDAOImpl implements AccountNoteDAO {
         }
     }
 
+
+    public List<AccountNote> findByTags(List<String> tags) {
+        try {
+            MongoCollection<Document> collection = MongoDBConnection.getDatabase().getCollection("account_notes");
+            Bson mongoQuery;
+            if (tags.isEmpty()) {
+                mongoQuery = new Document();
+            } else {
+                mongoQuery = Filters.all("tags", tags);
+            }
+
+            FindIterable<Document> results = collection.find(mongoQuery).sort(Sorts.descending("created_at"));
+            List<AccountNote> accountNoteArr = new ArrayList<>();
+            for (Document doc : results) {
+                accountNoteArr.add(mapToNote(doc));
+            }
+            return accountNoteArr;
+
+        } catch (RuntimeException e) {
+            throw new DataAccessException("Unable to find notes", e);
+        }
+    }
 }

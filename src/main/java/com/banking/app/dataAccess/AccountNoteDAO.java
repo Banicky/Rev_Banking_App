@@ -12,4 +12,6 @@ public interface AccountNoteDAO {
     List<AccountNote> findByAccount(UUID accountId);
 
     List<AccountNote> findFiltered(UUID accountId, String tag, UUID authorEmployeeId, LocalDate fromDate, LocalDate toDate);
+
+    List<AccountNote> findByTags(List<String> tags);
 }
