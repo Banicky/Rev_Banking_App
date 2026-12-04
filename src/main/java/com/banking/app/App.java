@@ -44,6 +44,7 @@ public class App
         Presentation presentation = new Presentation(customerService, accountService, employeeService);
 
         // Auto logs in as an existing customer for testing
+        //
         // Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         // String devEmail = dotenv.get("DEV_LOGIN_EMAIL");
         // String devPass = dotenv.get("DEV_LOGIN_PASSWORD");
@@ -54,16 +55,17 @@ public class App
         MongoDBSchemaInitializer.initialize();
 
         // Auto logs in as an existing employee for testing
-        Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        String devEmail = dotenv.get("TEST_EMPLOYEE_EMAIL");
-        String devPass = dotenv.get("TEST_EMPLOYEE_PASSWORD");
-        if (devEmail != null & devPass != null) {
-            presentation.testEmployeeLogin(devEmail, devPass);
-        }
+        //
+        // Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+        // String devEmail = dotenv.get("TEST_EMPLOYEE_EMAIL");
+        // String devPass = dotenv.get("TEST_EMPLOYEE_PASSWORD");
+        // if (devEmail != null & devPass != null) {
+        //     presentation.testEmployeeLogin(devEmail, devPass);
+        // }
         
         presentation.start();
 
         MongoDBConnection.closeConnection();
-
+        System.exit(0);
     }
 }
